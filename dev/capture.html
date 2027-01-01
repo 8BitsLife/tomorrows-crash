@@ -1,0 +1,19 @@
+<!doctype html><title>Capture sample</title><body style="background:#222;color:#fff;font:14px monospace"><pre id="log"></pre><canvas id="c" style="width:960px"></canvas>
+<script type="module">
+import { analyse, pack } from '/src/vision/analyse.ts'
+const log = s => (document.getElementById('log').textContent = s)
+window.capture = async (name, url, step, closeups = true, from, to) => {
+  const v = document.createElement('video'); v.crossOrigin = 'anonymous'; v.muted = true; v.preload = 'auto'; v.src = url
+  await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = () => no(new Error('video')) })
+  const c = document.getElementById('c'), g = c.getContext('2d'); c.width = v.videoWidth; c.height = v.videoHeight
+  const f = await analyse(v, { step, closeups, from, to, onProgress: p => {
+    if (p.stage === 'loading') return log('loading ' + (p.part * 100 | 0))
+    log(`${name} ${p.device} ${(p.part * 100).toFixed(1)}% eta ${p.eta.toFixed(0)}s n=${p.dets.length}`)
+    g.drawImage(v, 0, 0); g.lineWidth = 2
+    for (const d of p.dets) { g.strokeStyle = ['#ff0', '#0f0', '#0ff', '#f55', '#f0f', '#fa0'][d.c]; g.globalAlpha = Math.max(.3, d.s); g.strokeRect((d.x - d.w / 2) * c.width, (d.y - d.h / 2) * c.height, d.w * c.width, d.h * c.height) }
+  } })
+  await fetch('/__save?name=' + name + '.json', { method: 'POST', body: JSON.stringify(pack(f)) })
+  log('saved ' + name); return f.frames.length
+}
+log('ready')
+</script>
